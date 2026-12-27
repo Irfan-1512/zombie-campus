@@ -1,6 +1,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { buildCampus } from './campus.js';
 import { makePerson } from './characters.js';
+import { road, ribbon } from './roads.js';
 
 // top-view image pixels -> metres
 const X = px => (px - 620) / 17.7;
@@ -11,10 +12,20 @@ const ROOF = 4;  // 0 = ground, 1-3 = upper floors, 4 = rooftop
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x1b2233);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x556644, 2.2));
-  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 500);
-  const solids = [], rooms = [], groups = [], labels = [];
+  scene.background = new THREE.Color(0x8ec5ff);
+  scene.fog = new THREE.Fog(0x8ec5ff, 60, 260);
+  renderer.shadowMap.enabled = true;
+  const sun = new THREE.DirectionalLight(0xfff1d6, 2);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.normalBias = 0.05;
+  const sc = sun.shadow.camera;
+  sc.left = sc.bottom = -35;
+  sc.right = sc.top = 35;
+  scene.add(sun, sun.target);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x556644, 1.5));
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 500);
+  const solids = [], rooms = [], groups = [], labels = [], indoors = [];
   const cube = new THREE.BoxGeometry(1, 1, 1), mats = {};
   let level = 0, base = 0, ox = 0, tag = '';
 
@@ -32,6 +43,7 @@ export function createWorld(canvas) {
 
     (buckets[`${level}|${color}`] ??= []).push(b);
     if (solid) solids.push(b);
+    if (color === 0x9aa7b5) indoors.push(b); // ground floor of a building
   }
 
   const wall = (x0, y0, x1, y1) =>
@@ -70,12 +82,12 @@ export function createWorld(canvas) {
     const s = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: new THREE.CanvasTexture(c),
-        depthTest: false
+        transparent: true
       })
     );
 
-    s.position.set(X(px) + ox, base + 3.5, Z(py));
-    s.scale.set(7, 1.3, 1);
+    s.position.set(X(px) + ox, base + 2.6, Z(py));
+    s.scale.set(3.2, 0.6, 1);
     labels[level].add(s);
   }
 
@@ -333,6 +345,8 @@ export function createWorld(canvas) {
     label,
     rooms,
     UP,
+    road: points => road(scene, points),
+    ribbon: (points, width, color, y) => ribbon(scene, points, width, color, y),
     setLevel: l => {
       level = l;
       base = l * UP;
@@ -362,10 +376,13 @@ export function createWorld(canvas) {
       )
     );
 
+    mesh.castShadow = mesh.receiveShadow = true;
     groups[lv].add(mesh);
   }
 
   const hero = makePerson('hero');
+  hero.rotation.y = Math.PI; // start with his back to the camera
+  hero.traverse(o => { o.castShadow = true; });
   scene.add(hero);
   const bodies = new Map(); // zombie -> its model
   let lastTime = performance.now();
@@ -373,7 +390,8 @@ export function createWorld(canvas) {
   // moves a model, turns it the way it is going and swings its limbs
   function place(model, x, y, z, dt) {
     const dx = x - model.position.x, dz = z - model.position.z;
-    const moved = Math.hypot(dx, dz) > 0.005;
+    const d = Math.hypot(dx, dz);
+    const moved = d > 0.005 && d < 2; // a big jump is the first frame, not a step
     if (moved) model.rotation.y = Math.atan2(dx, dz);
     model.position.set(x, y, z);
     model.userData.animate(moved, dt);
@@ -392,7 +410,7 @@ export function createWorld(canvas) {
     solids,
     rooms,
 
-    render(p, height, zombies = []) {
+    render(p, height, zombies = [], view = { yaw: 0, pitch: 0.3 }) {
       const now = performance.now();
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
@@ -401,8 +419,12 @@ export function createWorld(canvas) {
         Math.floor((p.y + 1.6) / UP)
       );
 
+      // hide the floors above only while you are inside a building
+      const inside = indoors.some(b =>
+        Math.abs(p.x - b.x) < b.w / 2 && Math.abs(p.z - b.z) < b.d / 2);
+
       groups.forEach((g, i) => {
-        g.visible = i <= here;
+        g.visible = !inside || i <= here;
         labels[i].visible = i === here;
       });
 
@@ -411,12 +433,28 @@ export function createWorld(canvas) {
       for (const zombie of zombies) {
         if (!bodies.has(zombie)) {
           bodies.set(zombie, makePerson(zombie.type));
+          bodies.get(zombie).traverse(o => { o.castShadow = true; });
           scene.add(bodies.get(zombie));
         }
         place(bodies.get(zombie), zombie.x, 0, zombie.z, dt);
       }
-      camera.position.set(p.x, p.y + 10, p.z + 7);
-      camera.lookAt(p.x, p.y, p.z);
+      // camera behind the player, pulled in when a wall is in the way
+      const head = p.y + height;
+      const flat = Math.cos(view.pitch);
+      const dx = Math.sin(view.yaw) * flat, dy = Math.sin(view.pitch), dz = Math.cos(view.yaw) * flat;
+      const near = solids.filter(b => Math.abs(b.x - p.x) < b.w / 2 + 7 && Math.abs(b.z - p.z) < b.d / 2 + 7);
+      let far = 0.8;
+      while (far < 6) {
+        const x = p.x + dx * far, y = head + dy * far, z = p.z + dz * far;
+        if (near.some(b => y > b.y0 && y < b.y1 &&
+          Math.abs(x - b.x) < b.w / 2 + 0.2 && Math.abs(z - b.z) < b.d / 2 + 0.2)) break;
+        far += 0.2;
+      }
+      far = Math.max(0.6, far - 0.2);
+      camera.position.set(p.x + dx * far, head + dy * far, p.z + dz * far);
+      camera.lookAt(p.x, head, p.z);
+      sun.position.set(p.x + 20, p.y + 35, p.z + 15);
+      sun.target.position.set(p.x, p.y, p.z);
 
       renderer.render(scene, camera);
     }

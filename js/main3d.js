@@ -1,5 +1,5 @@
 import { createWorld } from './render/world3d.js';
-import { readInput, input } from './ui/controls.js';
+import { readInput, input, view } from './ui/controls.js';
 import { createMiniMap } from './ui/minimap.js';
 import { spawnZombies, moveZombies } from './game/chase3d.js';
 
@@ -22,7 +22,11 @@ function loop(now) {
   const sprinting = i.sprint && !low && stamina > 0 && (i.x || i.z);
   stamina = Math.max(0, Math.min(100, stamina + (sprinting ? -25 : 15) * dt));
   const speed = low ? 2.5 : sprinting ? 9 : 5;
-  const nx = p.x + i.x / len * speed * dt, nz = p.z + i.z / len * speed * dt;
+  // W walks the way the camera is looking
+  const sin = Math.sin(view.yaw), cos = Math.cos(view.yaw);
+  const step = speed * dt / len;
+  const nx = p.x + (i.x * cos + i.z * sin) * step;
+  const nz = p.z + (i.z * cos - i.x * sin) * step;
   if (!blocked(nx, p.y, p.z, h)) p.x = nx;
   if (!blocked(p.x, p.y, nz, h)) p.z = nz;
 
@@ -43,7 +47,7 @@ function loop(now) {
   if ($('place').textContent !== name) $('place').textContent = name;
   $('stamina').value = stamina;
   moveZombies(zombies, p, dt, blocked);
-  world.render(p, h, zombies);
+  world.render(p, h, zombies, view);
   map.draw(p);
   requestAnimationFrame(loop);
 }

@@ -3,6 +3,22 @@ const keys = new Set();
 const $ = id => document.getElementById(id);
 const stick = $('stick'), knob = $('knob');
 let touch = { x: 0, z: 0 };
+export const view = { yaw: 0, pitch: 0.3 };
+
+function look(dYaw, dPitch) {
+  view.yaw += dYaw;
+  view.pitch = Math.max(0, Math.min(1.1, view.pitch + dPitch));
+}
+// drag the scene with a mouse or finger to look around
+const scene = $('view');
+let last = null;
+scene.onpointerdown = e => { scene.setPointerCapture(e.pointerId); last = e; };
+scene.onpointermove = e => {
+  if (!last || e.pointerId !== last.pointerId) return;
+  look((last.clientX - e.clientX) * 0.006, (e.clientY - last.clientY) * 0.004);
+  last = e;
+};
+scene.onlostpointercapture = () => { last = null; };
 
 function toggleCrouch() {
   input.crouch = !input.crouch;
@@ -34,6 +50,7 @@ $('sprint').onpointerdown = () => { held = true; };
 for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { held = false; });
 
 export function readInput() {
+  look(((keys.has('KeyQ') ? 1 : 0) - (keys.has('KeyE') ? 1 : 0)) * 0.04, 0);
   const axis = (a, b) => (keys.has(b) ? 1 : 0) - (keys.has(a) ? 1 : 0);
   input.x = axis('KeyA', 'KeyD') || touch.x;
   input.z = axis('KeyW', 'KeyS') || touch.z;

@@ -1,5 +1,5 @@
 // positions in metres from the centre of Block A (taken from the OSM blueprint)
-export function buildCampus({ rect, label, rooms, setLevel, UP }) {
+export function buildCampus({ rect, label, rooms, setLevel, UP, road, ribbon }) {
   const px = x => 620 + x * 17.7, pz = z => 477.5 + z * 19.4;
   const area = (x0, z0, x1, z1, color, lo = 0, hi = 3, solid = true) =>
     rect(px(x0), pz(z0), px(x1), pz(z1), color, lo, hi, solid);
@@ -79,7 +79,6 @@ export function buildCampus({ rect, label, rooms, setLevel, UP }) {
     const [ax, az] = points[i], n = Math.ceil(Math.hypot(x - ax, z - az) / step);
     for (let k = 0; k <= n; k++) fn(ax + (x - ax) * k / n, az + (z - az) * k / n);
   });
-  const road = points => along(points, 3, (x, z) => area(x - 2, z - 2, x + 2, z + 2, 0x666666, 0, 0.03, false));
   road([[-1, 159], [47, 155], [77, 160], [122, 166], [190, 172]]);
   road([[-1, 159], [-4, 116], [-3, 46], [-8, 32], [12, 22], [22, 44], [42, 44], [63, 44], [78, 24], [97, 26], [105, 47]]);
   road([[-4, 116], [37, 116], [96, 116], [115, 116], [114, 47], [93, 46]]);
@@ -105,11 +104,14 @@ export function buildCampus({ rect, label, rooms, setLevel, UP }) {
   };
   flat(6, 50, 90, 112, 0x5cb338);
   // curved concrete paths
-  for (let x = 8; x <= 74; x += 0.8) dot(x, 64 + 5 * Math.sin((x - 8) / 66 * 2 * Math.PI), 1.2, 0xc9c9c4, 0.04);
-  for (let z = 52; z <= 110; z += 0.8) {
-    dot(22 + 7 * Math.sin((z - 52) / 58 * 2 * Math.PI), z, 1.2, 0xc9c9c4, 0.04);
-    dot(63 - 6 * Math.sin((z - 52) / 58 * Math.PI), z, 1.2, 0xc9c9c4, 0.04);
-  }
+  const path = (from, to, at) => {
+    const points = [];
+    for (let t = from; t <= to; t += 2) points.push(at(t));
+    ribbon(points, 2.4, 0xc9c9c4, 0.05);
+  };
+  path(8, 74, x => [x, 64 + 5 * Math.sin((x - 8) / 66 * 2 * Math.PI)]);
+  path(52, 110, z => [22 + 7 * Math.sin((z - 52) / 58 * 2 * Math.PI), z]);
+  path(52, 110, z => [63 - 6 * Math.sin((z - 52) / 58 * Math.PI), z]);
   // straight red-brown walkway, towards the west road and building
   flat(-1, 96, 74, 102, 0x9c4a36, 0.06);
   // circular ring of bushes with an open patch, gaps north and south
