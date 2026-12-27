@@ -1,6 +1,6 @@
 // campus bounds in metres: x -200..250, z -210..250 (1 canvas pixel = 1 m)
-const PLACES = [['Block A', 0, 0], ['Block B', 115, 0], ['Library', -54, 122], ['Auditorium', 188, 131],
-  ['Hostels', 182, 82], ['Workshops', 4, -150], ['Park', 48, 123], ['Gate', 100, 224], ['Buses', -130, 30]];
+const PLACES = [['Block A', 0, 0], ['Block B', 78, 0], ['Library', -19, 84], ['Auditorium', 104, 82],
+  ['Hostels', 146, 38], ['Workshops', -4, -125], ['Park', 45, 82], ['Gate', 60, 148], ['Buses', -62, 10]];
 
 export function createMiniMap(solids) {
   const button = document.getElementById('map-btn');

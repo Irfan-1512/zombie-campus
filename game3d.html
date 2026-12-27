@@ -18,9 +18,10 @@
     <canvas id="minimap"></canvas>
   </button>
   <div id="info">
-    <span id="place" aria-live="polite">Loading…</span>
-    <label>Stamina <meter id="stamina" min="0" max="100" value="100"></meter></label>
-    <small>WASD move, Shift sprint, Space jump, C crouch</small>
+  <canvas id="view" aria-label="3D campus"></canvas>
+  <button id="map-btn" aria-label="Enlarge mini map" aria-pressed="false">
+    <canvas id="minimap" width="450" height="460"></canvas>
+  </button>
   </div>
   <div id="stick" aria-label="Joystick"><div id="knob"></div></div>
   <div id="actions">

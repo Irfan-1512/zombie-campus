@@ -1,36 +1,23 @@
-#map-btn {
-    position: fixed;
-    top: 15px;
-    right: 15px;
-    z-index: 9999;
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1b2233; color: #fff; font-family: system-ui, sans-serif; }
+#view { position: fixed; inset: 0; display: block; touch-action: none; }
 
-    width: 160px;
-    height: 165px;
-    padding: 0;
+#map-btn { position: fixed; top: 12px; left: 12px; z-index: 2; width: 160px; padding: 0; overflow: hidden; border: 3px solid #fff; border-radius: 10px; background: #24402a; cursor: pointer; }
+#minimap { display: block; width: 100%; height: auto; }
+#map-btn[aria-pressed="true"] { width: min(450px, 75vw, 75vh); }
 
-    display: block;
-    overflow: hidden;
+#info { position: fixed; top: 12px; right: 12px; display: grid; gap: 4px; max-width: 45vw; padding: 10px 14px; border-radius: 10px; background: #111d; text-align: right; }
+#place { font-weight: 700; }
 
-    border: 3px solid white;
-    border-radius: 10px;
-    background: #24402a;
-    cursor: pointer;
-}
+#stick { position: fixed; left: 24px; bottom: 24px; width: 120px; height: 120px; border-radius: 50%; background: #fff3; touch-action: none; }
+#knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: #fffc; pointer-events: none; }
 
-#minimap {
-    display: block;
-    width: 100%;
-    height: 100%;
-}
-
-#map-btn[aria-pressed="true"] {
-    width: min(450px, 75vw);
-    height: auto;
-}
+#actions { position: fixed; right: 16px; bottom: 24px; display: flex; gap: 10px; }
+#actions button { min-width: 72px; min-height: 56px; border: 0; border-radius: 12px; background: #111d; color: #fff; font: 700 1rem system-ui; touch-action: none; user-select: none; cursor: pointer; }
+#actions button:active, #actions button[aria-pressed="true"] { background: #7cfc00; color: #111; }
+button:focus-visible { outline: 3px solid #7cfc00; }
 
 @media (max-width: 500px) {
-    #map-btn {
-        width: 120px;
-        height: 123px;
-    }
+  #map-btn { width: 110px; }
+  #actions { flex-direction: column; }
+  #info small { display: none; }
 }
