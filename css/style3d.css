@@ -21,3 +21,12 @@ button:focus-visible { outline: 3px solid #7cfc00; }
   #actions { flex-direction: column; }
   #info small { display: none; }
 }
+
+#spectate { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); display: flex; gap: 6px; }
+#spectate button { min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: #111d; color: #fff; font: 700 1rem system-ui; cursor: pointer; }
+#spectate button[aria-pressed="true"] { background: #7cfc00; color: #111; }
+[hidden] { display: none !important; }
+
+@media (max-width: 700px) {
+  #spectate { left: 12px; top: auto; bottom: 160px; transform: none; }
+}

@@ -1,5 +1,5 @@
 import { createWorld } from './render/world3d.js';
-import { readInput, input, view } from './ui/controls.js';
+import { readInput, input, view, top } from './ui/controls.js';
 import { createMiniMap } from './ui/minimap.js';
 import { spawnZombies, moveZombies } from './game/chase3d.js';
 
@@ -15,6 +15,13 @@ function loop(now) {
   const dt = Math.min(Math.max(now - last, 0) / 1000, 0.05);
   last = now;
   const i = readInput();
+  if (top.on) { // pan the camera; the player and zombies stay still
+    top.x += i.x * top.height * dt;
+    top.z += i.z * top.height * dt;
+    input.jump = false;
+    world.render(p, low ? 1 : 1.8, zombies, view, top);
+    return requestAnimationFrame(loop);
+  }
   low = i.crouch || (low && blocked(p.x, p.y, p.z, 1.8));
   const h = low ? 1 : 1.8;
 

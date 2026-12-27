@@ -410,7 +410,7 @@ export function createWorld(canvas) {
     solids,
     rooms,
 
-    render(p, height, zombies = [], view = { yaw: 0, pitch: 0.3 }) {
+    render(p, height, zombies = [], view = { yaw: 0, pitch: 0.3 }, top = null) {
       const now = performance.now();
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
@@ -420,7 +420,7 @@ export function createWorld(canvas) {
       );
 
       // hide the floors above only while you are inside a building
-      const inside = indoors.some(b =>
+      const inside = !top?.on && indoors.some(b =>
         Math.abs(p.x - b.x) < b.w / 2 && Math.abs(p.z - b.z) < b.d / 2);
 
       groups.forEach((g, i) => {
@@ -455,6 +455,14 @@ export function createWorld(canvas) {
       camera.lookAt(p.x, head, p.z);
       sun.position.set(p.x + 20, p.y + 35, p.z + 15);
       sun.target.position.set(p.x, p.y, p.z);
+
+      scene.fog.near = top?.on ? 450 : 60; // no haze from above
+      scene.fog.far = top?.on ? 500 : 260;
+      if (top?.on) {
+        groups.forEach((g, i) => { labels[i].visible = i === 0; });
+        camera.position.set(top.x, top.height, top.z + top.height * 0.45);
+        camera.lookAt(top.x, 0, top.z);
+      }
 
       renderer.render(scene, camera);
     }

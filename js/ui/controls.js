@@ -5,6 +5,27 @@ const stick = $('stick'), knob = $('knob');
 let touch = { x: 0, z: 0 };
 export const view = { yaw: 0, pitch: 0.3 };
 
+// top view: the camera flies over the campus while the game is paused
+export const top = { on: false, x: 45, z: 0, height: 250 };
+
+function toggleTop() {
+  top.on = !top.on;
+  $('top').setAttribute('aria-pressed', top.on);
+  $('zoom-in').hidden = $('zoom-out').hidden = !top.on;
+  $('actions').hidden = top.on;
+  $('top').blur(); // so Space still means jump
+}
+const zoom = factor => { top.height = Math.max(25, Math.min(300, top.height * factor)); };
+$('top').onclick = toggleTop;
+$('zoom-in').onclick = () => zoom(0.8);
+$('zoom-out').onclick = () => zoom(1.25);
+addEventListener('wheel', e => { if (top.on) zoom(e.deltaY > 0 ? 1.1 : 0.9); });
+addEventListener('keydown', e => {
+  if (e.code === 'KeyV' && !e.repeat) toggleTop();
+  if (e.key === '+' || e.key === '=') zoom(0.8);
+  if (e.key === '-') zoom(1.25);
+});
+
 function look(dYaw, dPitch) {
   view.yaw += dYaw;
   view.pitch = Math.max(0, Math.min(1.1, view.pitch + dPitch));
