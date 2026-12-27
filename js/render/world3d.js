@@ -243,10 +243,10 @@ export function createWorld(canvas) {
         for (const x of [35, 1205])
           doorWall(x, 625, x, 690, 657, 18);
 
-        doorWall(590, 865, 700, 865, 645, 22);
-
-        for (const x of [590, 690])
-          rect(x, 892, x + 10, 902, 0x888888);
+        // wide main gate: two tall pillars and a beam, open in between
+        for (const x of [574, 702])
+          rect(x, 858, x + 14, 876, 0x8d4a32, 0, 4.2);
+        rect(574, 858, 716, 876, 0x8d4a32, 3.4, 4.2, false);
 
         label('Main Entrance', 645, 780);
 
