@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Zombie Campus 3D</title>
+  <link rel="stylesheet" href="css/style3d.css">
+</head>
+<body>
+  <button id="map-btn">
+    <canvas id="minimap"
+            width="450"
+            height="460">
+    </canvas>
+</button>
+  <canvas id="view" aria-label="3D campus"></canvas>
+  <button id="map-btn" aria-label="Enlarge mini map" aria-pressed="false">
+    <canvas id="minimap"></canvas>
+  </button>
+  <div id="info">
+    <span id="place" aria-live="polite">Loading…</span>
+    <label>Stamina <meter id="stamina" min="0" max="100" value="100"></meter></label>
+    <small>WASD move, Shift sprint, Space jump, C crouch</small>
+  </div>
+  <div id="stick" aria-label="Joystick"><div id="knob"></div></div>
+  <div id="actions">
+    <button id="sprint">Sprint</button>
+    <button id="crouch" aria-pressed="false">Crouch</button>
+    <button id="jump">Jump</button>
+  </div>
+  <script>
+    function showError(text) { document.getElementById('place').textContent = 'Error: ' + text; }
+    addEventListener('error', e => showError(e.message + ' in ' + e.filename.split('/').pop() + ', line ' + e.lineno));
+  </script>
+  <script type="module" src="js/main3d.js" onerror="showError('a JS file is missing or misnamed')"></script>
+</body>
+</html>

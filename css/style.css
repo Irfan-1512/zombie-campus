@@ -1,0 +1,10 @@
+html, body, #map { height: 100%; margin: 0; font-family: system-ui, sans-serif; }
+.bar { position: fixed; left: 8px; right: 8px; z-index: 1000; max-width: 28rem; margin: auto; background: #111d; color: #fff; border-radius: 12px; padding: 10px 14px; }
+#hud { top: 8px; }
+.row { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+#mission { margin: 8px 0; }
+#panel { bottom: 24px; text-align: center; }
+button { font: 700 1rem system-ui; width: 100%; padding: 10px; border: 0; border-radius: 8px; background: #7cfc00; color: #111; cursor: pointer; }
+button:disabled { background: #555; color: #ddd; cursor: not-allowed; }
+button:focus-visible { outline: 3px solid #fff; }
+.emoji { font-size: 24px; text-align: center; line-height: 30px; }

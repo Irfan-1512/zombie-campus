@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Zombie Campus: survive the streets of ACE</title>
+  <meta name="description" content="A zombie survival game on the streets around ACE Engineering College, Hyderabad.">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="map" aria-label="Game map"></div>
+  <div id="hud" class="bar">
+    <div class="row"><span id="time"></span><span id="hp"></span><span id="best"></span></div>
+    <p id="mission" aria-live="polite">Catch the last bus out of ACE.</p>
+    <button id="heal" disabled>Heal (no kit yet)</button>
+  </div>
+  <div id="panel" class="bar" aria-live="polite">
+    <p id="msg">Tap to run. One bite infects you, and you slow down as health drains.</p>
+    <button id="start">Start surviving</button>
+  </div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
