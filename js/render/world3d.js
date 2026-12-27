@@ -1,5 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { buildCampus } from './campus.js';
+import { makePerson } from './characters.js';
 
 // top-view image pixels -> metres
 const X = px => (px - 620) / 17.7;
@@ -364,13 +365,19 @@ export function createWorld(canvas) {
     groups[lv].add(mesh);
   }
 
-  const hero = new THREE.Mesh(
-    cube,
-    new THREE.MeshLambertMaterial({ color: 0x33ccff })
-  );
-
-  hero.scale.set(0.8, 1, 0.8);
+  const hero = makePerson('hero');
   scene.add(hero);
+  const bodies = new Map(); // zombie -> its model
+  let lastTime = performance.now();
+
+  // moves a model, turns it the way it is going and swings its limbs
+  function place(model, x, y, z, dt) {
+    const dx = x - model.position.x, dz = z - model.position.z;
+    const moved = Math.hypot(dx, dz) > 0.005;
+    if (moved) model.rotation.y = Math.atan2(dx, dz);
+    model.position.set(x, y, z);
+    model.userData.animate(moved, dt);
+  }
 
   function resize() {
     renderer.setSize(innerWidth, innerHeight);
@@ -385,7 +392,10 @@ export function createWorld(canvas) {
     solids,
     rooms,
 
-    render(p, height) {
+    render(p, height, zombies = []) {
+      const now = performance.now();
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
       const here = Math.min(
         ROOF,
         Math.floor((p.y + 1.6) / UP)
@@ -396,9 +406,16 @@ export function createWorld(canvas) {
         labels[i].visible = i === here;
       });
 
-      hero.scale.y = height;
-      hero.position.set(p.x, p.y + height / 2, p.z);
-      camera.position.set(p.x, p.y + 14, p.z + 6);
+      hero.scale.y = height / 1.8;
+      place(hero, p.x, p.y, p.z, dt);
+      for (const zombie of zombies) {
+        if (!bodies.has(zombie)) {
+          bodies.set(zombie, makePerson(zombie.type));
+          scene.add(bodies.get(zombie));
+        }
+        place(bodies.get(zombie), zombie.x, 0, zombie.z, dt);
+      }
+      camera.position.set(p.x, p.y + 10, p.z + 7);
       camera.lookAt(p.x, p.y, p.z);
 
       renderer.render(scene, camera);

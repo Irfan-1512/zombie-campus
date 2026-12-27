@@ -1,10 +1,11 @@
 import { createWorld } from './render/world3d.js';
 import { readInput, input } from './ui/controls.js';
 import { createMiniMap } from './ui/minimap.js';
+import { spawnZombies, moveZombies } from './game/chase3d.js';
 
 const $ = id => document.getElementById(id);
 const p = { x: 0, y: 0, z: 29.5, vy: 0 };
-let world, map, stamina = 100, low = false, last = performance.now();
+let world, map, zombies = [], stamina = 100, low = false, last = performance.now();
 
 const under = (b, x, z) => Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.4;
 const blocked = (x, y, z, h) =>
@@ -41,7 +42,8 @@ function loop(now) {
   const name = room ? room.name : 'Campus grounds';
   if ($('place').textContent !== name) $('place').textContent = name;
   $('stamina').value = stamina;
-  world.render(p, h);
+  moveZombies(zombies, p, dt, blocked);
+  world.render(p, h, zombies);
   map.draw(p);
   requestAnimationFrame(loop);
 }
@@ -49,6 +51,7 @@ function loop(now) {
 try {
   world = createWorld($('view'));
   map = createMiniMap(world.solids);
+  zombies = spawnZombies(p, blocked);
   requestAnimationFrame(loop);
 } catch (err) {
   console.error(err);

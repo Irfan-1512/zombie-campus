@@ -91,13 +91,60 @@ export function buildCampus({ rect, label, rooms, setLevel, UP }) {
   sign('Main Gate', 60, 148); sign('Bus Gate', -36, 37); sign('Bus Parking', -62, 10);
   for (let x = -82; x <= -46; x += 7)
     for (const z of [-25, 0, 25]) area(x, z, x + 3, z + 10, 0xf2c200);
-  for (let x = 6; x <= 86; x += 10)
-    for (let z = 58; z <= 108; z += 10) {
-      area(x, z, x + 0.6, z + 0.6, 0x6b3f1d, 0, 2.5);
-      area(x - 1.2, z - 1.2, x + 1.8, z + 1.8, 0x2f7d32, 2.5, 4, false);
-    }
-  sign('Central Park', 45, 82);
-  area(6, 123, 35, 140, 0xc2a36b, 0, 0.03, false); sign('Play Area', 20, 131);
+  // college garden (x 8..88, z 52..110)
+  const flat = (x0, z0, x1, z1, color, h = 0.02) => area(x0, z0, x1, z1, color, 0, h, false);
+  const dot = (x, z, r, color, h) => flat(x - r, z - r, x + r, z + r, color, h);
+  const tree = (x, z, s = 1.5) => {
+    area(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 0x6b3f1d, 0, 2.5);
+    area(x - s, z - s, x + s, z + s, s > 1.8 ? 0x1f4d22 : 0x2f7d32, 2.5, 3.2 + s, false);
+  };
+  const palm = (x, z) => {
+    area(x - 0.2, z - 0.2, x + 0.2, z + 0.2, 0x8a6a45, 0, 4);
+    area(x - 1.6, z - 0.35, x + 1.6, z + 0.35, 0x4f9a3a, 4, 4.3, false);
+    area(x - 0.35, z - 1.6, x + 0.35, z + 1.6, 0x4f9a3a, 4, 4.3, false);
+  };
+  flat(6, 50, 90, 112, 0x5cb338);
+  // curved concrete paths
+  for (let x = 8; x <= 74; x += 0.8) dot(x, 64 + 5 * Math.sin((x - 8) / 66 * 2 * Math.PI), 1.2, 0xc9c9c4, 0.04);
+  for (let z = 52; z <= 110; z += 0.8) {
+    dot(22 + 7 * Math.sin((z - 52) / 58 * 2 * Math.PI), z, 1.2, 0xc9c9c4, 0.04);
+    dot(63 - 6 * Math.sin((z - 52) / 58 * Math.PI), z, 1.2, 0xc9c9c4, 0.04);
+  }
+  // straight red-brown walkway, towards the west road and building
+  flat(-1, 96, 74, 102, 0x9c4a36, 0.06);
+  // circular ring of bushes with an open patch, gaps north and south
+  for (let dz = -6; dz < 6; dz++) {
+    const half = Math.sqrt(36 - (dz + 0.5) ** 2);
+    flat(43 - half, 80 + dz, 43 + half, 81 + dz, 0x8fcf5a, 0.05);
+  }
+  for (let k = 0; k < 32; k++) {
+    if ([7, 8, 9, 23, 24, 25].includes(k)) continue;
+    const a = k / 32 * 2 * Math.PI, x = 43 + 9 * Math.cos(a), z = 80 + 9 * Math.sin(a);
+    if (k % 4 === 0) tree(x, z, 1);
+    else area(x - 0.8, z - 0.8, x + 0.8, z + 0.8, 0x2e6b2e, 0, 0.9);
+  }
+  // dense mature trees on the north and east edges
+  for (let x = 10; x <= 86; x += 4.5) tree(x, 53, 2.2);
+  for (let z = 58; z <= 108; z += 4.5) tree(87, z, 2.2);
+  for (let x = 12; x <= 72; x += 12) { palm(x, 94); palm(x, 104); }
+  for (const [x, z] of [[12, 76], [33, 70], [52, 72], [69, 80], [34, 90], [53, 91], [13, 88], [70, 58], [40, 108], [72, 108]])
+    tree(x, z, 1.3);
+  // cricket net strip, open at the south end
+  flat(75, 58, 81, 93, 0x9a6b43, 0.07);
+  for (const x of [75, 81]) {
+    for (let z = 58; z <= 93; z += 5) area(x - 0.1, z - 0.1, x + 0.1, z + 0.1, 0x444444, 0, 2.5);
+    area(x - 0.05, 58, x + 0.05, 93, 0x777777, 2.4, 2.5, false);
+  }
+  sign('College Garden', 43, 80);
+  // basketball court to the south
+  flat(6, 123, 36, 140, 0xc8713d, 0.03);
+  for (const x of [6, 21, 35.7]) flat(x, 123, x + 0.3, 140, 0xffffff, 0.05);
+  for (const z of [123, 139.7]) flat(6, z, 36, z + 0.3, 0xffffff, 0.05);
+  for (const x of [7, 35]) {
+    area(x - 0.2, 131.3, x + 0.2, 131.7, 0x555555, 0, 3.4);
+    area(x - 0.15, 130.6, x + 0.15, 132.4, 0xffffff, 2.8, 3.9, false);
+  }
+  sign('Basketball Court', 21, 131);
   for (const x of [-109, 209]) area(x - 1, -190, x, 200, 0x555555);
   for (const z of [-189, 200]) area(-110, z - 1, 210, z, 0x555555);
 }
