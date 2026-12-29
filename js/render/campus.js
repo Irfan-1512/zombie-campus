@@ -79,14 +79,18 @@ export function buildCampus({ rect, label, rooms, setLevel, UP, road, ribbon }) 
     const [ax, az] = points[i], n = Math.ceil(Math.hypot(x - ax, z - az) / step);
     for (let k = 0; k <= n; k++) fn(ax + (x - ax) * k / n, az + (z - az) * k / n);
   });
-  road([[-1, 159], [47, 155], [77, 160], [122, 166], [190, 172]]);
-  road([[-1, 159], [-4, 116], [-3, 46], [-8, 32], [12, 22], [22, 44], [42, 44], [63, 44], [78, 24], [97, 26], [105, 47]]);
-  road([[-4, 116], [37, 116], [96, 116], [115, 116], [114, 47], [104.6, 46]]);
-  road([[42, 44], [47, -42], [46, -86], [22, -100], [-26, -103]]);
-
-  // drives from each block's main gate to the road
-  road([[1.4, 22.6], [1.4, 28]]);
-  road([[79.4, 22.6], [79.4, 26]]);
+  // outside road, then in through the Main Gate
+  road([[-40, 162], [47, 155], [77, 160], [122, 166], [190, 172]]);
+  road([[60, 157], [60, 116]]);
+  // loop around the garden: the hostel side building stays outside it
+  road([[-4, 116], [-3, 46], [-3, 27], [93, 27], [93, 116], [-4, 116]]);
+  // between the blocks to the workshops
+  road([[42, 27], [47, -42], [46, -86], [22, -100], [-26, -103]]);
+  // Bus Gate to the parking
+  road([[-3, 37], [-44, 37]]);
+  // drives from each block's main gate
+  road([[1.4, 22.6], [1.4, 27]]);
+  road([[79.4, 22.6], [79.4, 27]]);
 
   const gates = [[60, 148], [-36, 37]];
   along([[-34, -165], [-8, -161], [188, 40], [175, 162], [59, 147], [37, 141], [32, 145], [-37, 153], [-34, -165]], 1,

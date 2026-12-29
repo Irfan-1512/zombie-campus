@@ -31,6 +31,9 @@
     function showError(text) { document.getElementById('place').textContent = 'Error: ' + text; }
     addEventListener('error', e => showError(e.message + ' in ' + e.filename.split('/').pop() + ', line ' + e.lineno));
   </script>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
   <script type="module" src="js/main3d.js" onerror="showError('a JS file is missing or misnamed')"></script>
 </body>
 </html>

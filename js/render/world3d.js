@@ -388,13 +388,13 @@ export function createWorld(canvas) {
   let lastTime = performance.now();
 
   // moves a model, turns it the way it is going and swings its limbs
-  function place(model, x, y, z, dt) {
+  function place(model, x, y, z, dt, state) {
     const dx = x - model.position.x, dz = z - model.position.z;
     const d = Math.hypot(dx, dz);
     const moved = d > 0.005 && d < 2; // a big jump is the first frame, not a step
     if (moved) model.rotation.y = Math.atan2(dx, dz);
     model.position.set(x, y, z);
-    model.userData.animate(moved, dt);
+    model.userData.animate(moved, dt, { speed: moved && dt ? d / dt : 0, ...state });
   }
 
   function resize() {
@@ -428,8 +428,9 @@ export function createWorld(canvas) {
         labels[i].visible = i === here;
       });
 
-      hero.scale.y = height / 1.8;
-      place(hero, p.x, p.y, p.z, dt);
+      // the blocky hero squashes to crouch; the model has its own animation
+      hero.scale.y = hero.userData.loaded ? 1 : height / 1.8;
+      place(hero, p.x, p.y, p.z, dt, { air: p.air, crouch: height < 1.5 });
       for (const zombie of zombies) {
         if (!bodies.has(zombie)) {
           bodies.set(zombie, makePerson(zombie.type));

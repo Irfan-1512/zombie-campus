@@ -47,6 +47,7 @@ function loop(now) {
   if (ny <= floor) { p.y = floor; p.vy = 0; }
   else if (p.vy > 0 && blocked(p.x, ny, p.z, h)) p.vy = 0;
   else p.y = ny;
+  p.air = p.vy > 1 || p.y - floor > 0.5; // small drops on stairs are not jumps
 
   const room = world.rooms.find(r =>
     Math.abs(p.y - r.y) < 1.6 && Math.abs(p.x - r.x) < r.w / 2 && Math.abs(p.z - r.z) < r.d / 2);

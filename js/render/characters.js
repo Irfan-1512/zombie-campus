@@ -1,4 +1,43 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
+
+// change the lead's clothes here, e.g. { hoodie: '#ff3030', jeans: '#202020' }
+const OUTFIT = {};
+
+// swaps the blocky hero for the 3D model once it has loaded
+function loadHero(person) {
+  new GLTFLoader().load('assets/models/hero.glb', gltf => {
+    gltf.scene.traverse(o => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.frustumCulled = false; // animated limbs can leave the resting bounds
+      if (OUTFIT[o.material.name]) o.material.color.set(OUTFIT[o.material.name]);
+    });
+    person.clear();
+    person.add(gltf.scene);
+    person.rotation.z = 0;
+
+    const mixer = new THREE.AnimationMixer(gltf.scene);
+    const actions = Object.fromEntries(gltf.animations.map(a => [a.name, mixer.clipAction(a)]));
+    actions.jump.setLoop(THREE.LoopOnce);
+    actions.jump.clampWhenFinished = true;
+    let current = actions.idle.play();
+
+    person.userData.loaded = true;
+    person.userData.animate = (moved, dt, { speed = 0, air, crouch } = {}) => {
+      const name = air ? 'jump' : crouch ? 'crouch' : !moved ? 'idle' : speed > 3.5 ? 'run' : 'walk';
+      const next = actions[name];
+      if (next !== current) {
+        next.reset().play();
+        current.crossFadeTo(next, 0.15);
+        current = next;
+      }
+      // jump lasts as long as the time in the air; sprinting runs faster
+      next.timeScale = name === 'jump' ? 1.5 : name === 'run' && speed > 7 ? 1.25 : 1;
+      mixer.update(dt);
+    };
+  }, undefined, err => console.error('hero.glb did not load, keeping the blocky hero', err));
+}
 
 const cube = new THREE.BoxGeometry(1, 1, 1);
 const mats = {};
@@ -69,5 +108,6 @@ export function makePerson(kind) {
     person.rotation.z = kind === 'walker' && moved ? Math.sin(phase) * 0.06 : 0;
   };
   person.userData.animate(false, 0);
+  if (kind === 'hero') loadHero(person);
   return person;
 }
