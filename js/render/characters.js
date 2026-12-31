@@ -1,113 +1,243 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
+/* ============================================================================
+ * js/render/characters.js
+ * Hero Character Loader & Controller for Zombie Campus
+ * - Loads assets/models/hero.glb via THREE.GLTFLoader (1.8m, 24 bones, 5 anims:
+ *   idle, walk, run, jump, crouch)
+ * - Falls back cleanly to a 1.8m procedural rigged mannequin when GLB cannot
+ *   be fetched (e.g. file:// without Live Server or standalone Canvas preview)
+ * - Supports progressive dirt stages (shirt/pants/shoes_1..3.png) once baked
+ * Global export: window.CAMPUS_CHARACTERS
+ * ============================================================================ */
+(function (global) {
+  'use strict';
 
-// change the lead's clothes here, e.g. { hoodie: '#ff3030', jeans: '#202020' }
-const OUTFIT = {};
+  var HERO_MODEL_URL = 'assets/models/hero.glb';
+  var TARGET_HEIGHT = 1.8;
 
-// swaps the blocky hero for the 3D model once it has loaded
-function loadHero(person) {
-  new GLTFLoader().load('assets/models/hero.glb', gltf => {
-    gltf.scene.traverse(o => {
-      if (!o.isMesh) return;
-      o.castShadow = true;
-      o.frustumCulled = false; // animated limbs can leave the resting bounds
-      if (OUTFIT[o.material.name]) o.material.color.set(OUTFIT[o.material.name]);
-    });
-    person.clear();
-    person.add(gltf.scene);
-    person.rotation.z = 0;
+  function buildProceduralFallback() {
+    var g = new THREE.Group();
+    g.name = 'HeroFallback_1_8m';
 
-    const mixer = new THREE.AnimationMixer(gltf.scene);
-    const actions = Object.fromEntries(gltf.animations.map(a => [a.name, mixer.clipAction(a)]));
-    actions.jump.setLoop(THREE.LoopOnce);
-    actions.jump.clampWhenFinished = true;
-    let current = actions.idle.play();
+    var mSkin = new THREE.MeshStandardMaterial({ color: 0xe6c3a5, roughness: 0.7 });
+    var mHair = new THREE.MeshStandardMaterial({ color: 0x241c18, roughness: 0.85 });
+    var mShirt = new THREE.MeshStandardMaterial({ color: 0xf1f0ec, roughness: 0.78 });
+    var mPants = new THREE.MeshStandardMaterial({ color: 0x16181d, roughness: 0.82 });
+    var mShoe = new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 0.32 });
+    var mBelt = new THREE.MeshStandardMaterial({ color: 0xd4a64a, roughness: 0.35, metalness: 0.65 });
 
-    person.userData.loaded = true;
-    person.userData.animate = (moved, dt, { speed = 0, air, crouch } = {}) => {
-      const name = air ? 'jump' : crouch ? 'crouch' : !moved ? 'idle' : speed > 3.5 ? 'run' : 'walk';
-      const next = actions[name];
-      if (next !== current) {
-        next.reset().play();
-        current.crossFadeTo(next, 0.15);
-        current = next;
+    // Feet at y=0, total height 1.80m
+    var torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.56, 0.22), mShirt);
+    torso.position.set(0, 1.18, 0);
+    torso.castShadow = true;
+    g.add(torso);
+
+    var collar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.18), mShirt);
+    collar.position.set(0, 1.48, 0);
+    g.add(collar);
+
+    var belt = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.05, 0.23), mBelt);
+    belt.position.set(0, 0.90, 0);
+    g.add(belt);
+
+    var head = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.22), mSkin);
+    head.position.set(0, 1.66, 0);
+    head.castShadow = true;
+    g.add(head);
+
+    var hair = new THREE.Mesh(new THREE.BoxGeometry(0.235, 0.10, 0.24), mHair);
+    hair.position.set(0, 1.75, -0.01);
+    g.add(hair);
+
+    // Pivoted limbs for idle/walk/run/crouch animation
+    function makeLimb(w, h, d, mat, px, py) {
+      var pivot = new THREE.Group();
+      pivot.position.set(px, py, 0);
+      var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.y = -h / 2;
+      mesh.castShadow = true;
+      pivot.add(mesh);
+      return pivot;
+    }
+
+    var armL = makeLimb(0.11, 0.56, 0.11, mShirt, -0.24, 1.44);
+    var armR = makeLimb(0.11, 0.56, 0.11, mShirt, 0.24, 1.44);
+    var legL = makeLimb(0.14, 0.78, 0.15, mPants, -0.10, 0.88);
+    var legR = makeLimb(0.14, 0.78, 0.15, mPants, 0.10, 0.88);
+
+    var shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.26), mShoe);
+    shoeL.position.set(0, -0.83, 0.04);
+    legL.add(shoeL);
+    var shoeR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.26), mShoe);
+    shoeR.position.set(0, -0.83, 0.04);
+    legR.add(shoeR);
+
+    g.add(armL, armR, legL, legR);
+
+    return {
+      group: g,
+      armL: armL, armR: armR,
+      legL: legL, legR: legR,
+      phase: 0,
+      updatePose: function (dt, animState) {
+        var speed = animState === 'run' ? 11 : (animState === 'walk' ? 6.5 : 1.5);
+        this.phase += dt * speed;
+        var amp = animState === 'run' ? 0.75 : (animState === 'walk' ? 0.42 : 0.04);
+        var s = Math.sin(this.phase);
+        if (animState === 'crouch') {
+          this.group.scale.y = 0.72;
+          this.legL.rotation.x = -0.35;
+          this.legR.rotation.x = -0.35;
+          this.armL.rotation.x = 0.25;
+          this.armR.rotation.x = 0.25;
+        } else if (animState === 'jump') {
+          this.group.scale.y = 1.0;
+          this.legL.rotation.x = -0.45;
+          this.legR.rotation.x = 0.35;
+          this.armL.rotation.x = -0.6;
+          this.armR.rotation.x = -0.6;
+        } else {
+          this.group.scale.y = 1.0;
+          this.legL.rotation.x = s * amp;
+          this.legR.rotation.x = -s * amp;
+          this.armL.rotation.x = -s * amp * 0.85;
+          this.armR.rotation.x = s * amp * 0.85;
+        }
       }
-      // jump lasts as long as the time in the air; sprinting runs faster
-      next.timeScale = name === 'jump' ? 1.5 : name === 'run' && speed > 7 ? 1.25 : 1;
-      mixer.update(dt);
     };
-  }, undefined, err => console.error('hero.glb did not load, keeping the blocky hero', err));
-}
-
-const cube = new THREE.BoxGeometry(1, 1, 1);
-const mats = {};
-const mat = color => (mats[color] ??= new THREE.MeshLambertMaterial({ color }));
-
-function box(parent, w, h, d, color, x, y, z, material = mat(color)) {
-  const m = new THREE.Mesh(cube, material);
-  m.scale.set(w, h, d);
-  m.position.set(x, y, z);
-  parent.add(m);
-}
-function limb(parent, x, y) {
-  const g = new THREE.Group(); // swings from the hip or shoulder
-  g.position.set(x, y, 0);
-  parent.add(g);
-  return g;
-}
-
-const LOOKS = {
-  hero:   { skin: 0xc68a5e, hair: 0x1b1210, shirt: 0x2563eb, pants: 0x2b3a55, shoes: 0xffffff },
-  walker: { skin: 0x8fae7a, hair: 0x2a2a22, shirt: 0xb8b5a6, pants: 0x3a3a3a, shoes: 0x222222 },
-  runner: { skin: 0x9bb58a, hair: 0x111111, shirt: 0xb3261e, pants: 0x1f1f1f, shoes: 0x555555 },
-};
-
-// about 1.8 m tall, facing +z
-export function makePerson(kind) {
-  const c = LOOKS[kind], zombie = kind !== 'hero';
-  const person = new THREE.Group();
-
-  const legs = [-0.13, 0.13].map(x => {
-    const leg = limb(person, x, 0.8);
-    box(leg, 0.2, 0.7, 0.22, c.pants, 0, -0.35, 0);
-    box(leg, 0.22, 0.12, 0.32, c.shoes, 0, -0.74, 0.04);
-    return leg;
-  });
-  box(person, 0.52, 0.62, 0.3, c.shirt, 0, 1.11, 0);
-  const arms = [-0.34, 0.34].map(x => {
-    const arm = limb(person, x, 1.37);
-    box(arm, 0.15, 0.35, 0.18, c.shirt, 0, -0.14, 0);
-    box(arm, 0.13, 0.33, 0.15, c.skin, 0, -0.47, 0);
-    return arm;
-  });
-  box(person, 0.36, 0.36, 0.34, c.skin, 0, 1.62, 0);
-  box(person, 0.4, 0.1, 0.38, c.hair, 0, 1.83, 0);
-  box(person, 0.4, 0.26, 0.08, c.hair, 0, 1.68, -0.18);
-
-  const eye = zombie ? new THREE.MeshBasicMaterial({ color: 0xff3b30 }) : mat(0x111111);
-  for (const x of [-0.08, 0.08]) box(person, 0.07, 0.05, 0.02, 0, x, 1.64, 0.175, eye);
-
-  if (zombie) {
-    box(person, 0.18, 0.05, 0.02, 0x3a0d0d, 0, 1.52, 0.175); // mouth
-    box(person, 0.16, 0.2, 0.02, 0x6e1414, 0.1, 1.05, 0.155); // stain
-  } else {
-    box(person, 0.42, 0.48, 0.2, 0xf97316, 0, 1.15, -0.26); // backpack
-    box(person, 0.04, 0.3, 0.02, 0xfacc15, 0, 1.27, 0.16);  // lanyard
-    box(person, 0.12, 0.15, 0.02, 0xffffff, 0, 1.05, 0.165); // ID card
   }
 
-  let phase = Math.random() * 6;
-  person.userData.animate = (moved, dt) => {
-    if (moved) phase += dt * (kind === 'walker' ? 5 : 11);
-    const swing = moved ? Math.sin(phase) * (kind === 'walker' ? 0.35 : 0.7) : 0;
-    legs[0].rotation.x = swing;
-    legs[1].rotation.x = -swing;
-    arms.forEach((arm, i) => {
-      arm.rotation.x = zombie ? -1.45 + swing * 0.2 : (i ? swing : -swing);
-    });
-    person.rotation.z = kind === 'walker' && moved ? Math.sin(phase) * 0.06 : 0;
-  };
-  person.userData.animate(false, 0);
-  if (kind === 'hero') loadHero(person);
-  return person;
-}
+  function createHero(scene, layout, options) {
+    options = options || {};
+    var root = new THREE.Group();
+    root.name = 'ZombieCampusHero';
+    var start = (layout && layout.GAME_SPAWNS && layout.GAME_SPAWNS.playerStart) || { x: 0, z: 184 };
+    root.position.set(start.x, 0, start.z);
+    scene.add(root);
+
+    var fallback = buildProceduralFallback();
+    root.add(fallback.group);
+
+    var state = {
+      isLoaded: false,
+      model: null,
+      mixer: null,
+      actions: {},
+      currentAnim: 'idle',
+      materialsByName: {},
+      dirtStage: 1
+    };
+
+    function playAction(name) {
+      if (!state.mixer || !state.actions[name] || state.currentAnim === name) return;
+      var prev = state.actions[state.currentAnim];
+      var next = state.actions[name];
+      if (prev) prev.fadeOut(0.18);
+      next.reset().fadeIn(0.18).play();
+      state.currentAnim = name;
+    }
+
+    function setDirtStage(stage) {
+      state.dirtStage = Math.max(1, Math.min(3, stage | 0));
+      if (!state.isLoaded) return;
+      var texLoader = new THREE.TextureLoader();
+      ['shirt', 'pants', 'shoes'].forEach(function (slot) {
+        var mat = state.materialsByName[slot];
+        if (!mat) return;
+        texLoader.load(
+          'assets/textures/' + slot + '_' + state.dirtStage + '.png',
+          function (tex) {
+            tex.flipY = false;
+            if (tex.encoding !== undefined && THREE.sRGBEncoding !== undefined) {
+              tex.encoding = THREE.sRGBEncoding;
+            }
+            mat.map = tex;
+            mat.needsUpdate = true;
+          },
+          undefined,
+          function () { /* Optional dirt stage textures not yet baked */ }
+        );
+      });
+    }
+
+    // Attempt to load assets/models/hero.glb via THREE.GLTFLoader
+    if (typeof THREE.GLTFLoader === 'function') {
+      try {
+        var loader = new THREE.GLTFLoader();
+        loader.load(
+          options.url || HERO_MODEL_URL,
+          function (gltf) {
+            var model = gltf.scene;
+            model.traverse(function (node) {
+              if (node.isMesh) {
+                node.castShadow = true;
+                node.receiveShadow = true;
+                if (node.material && node.material.name) {
+                  state.materialsByName[node.material.name.toLowerCase()] = node.material;
+                }
+              }
+            });
+
+            // Normalize height to 1.8m and keep feet grounded at y=0
+            var box = new THREE.Box3().setFromObject(model);
+            var h = box.max.y - box.min.y;
+            if (h > 0.1 && Math.abs(h - TARGET_HEIGHT) > 0.05) {
+              var s = TARGET_HEIGHT / h;
+              model.scale.setScalar(s);
+              box.setFromObject(model);
+            }
+            model.position.y -= box.min.y;
+
+            root.remove(fallback.group);
+            root.add(model);
+            state.model = model;
+            state.isLoaded = true;
+
+            if (gltf.animations && gltf.animations.length) {
+              state.mixer = new THREE.AnimationMixer(model);
+              gltf.animations.forEach(function (clip) {
+                var key = clip.name.toLowerCase();
+                state.actions[key] = state.mixer.clipAction(clip);
+              });
+              var initial = state.actions.idle || Object.values(state.actions)[0];
+              if (initial) {
+                initial.play();
+                state.currentAnim = state.actions.idle ? 'idle' : gltf.animations[0].name.toLowerCase();
+              }
+            }
+            if (options.onLoad) options.onLoad(state);
+          },
+          undefined,
+          function () {
+            // Keep procedural 1.8m fallback silently when hero.glb isn't reachable (e.g. file://)
+          }
+        );
+      } catch (e) {
+        // Fallback already attached
+      }
+    }
+
+    return {
+      root: root,
+      isGLBLoaded: function () { return state.isLoaded; },
+      getAnimations: function () { return Object.keys(state.actions); },
+      setDirtStage: setDirtStage,
+      update: function (dt, pos, animState, hideInFirstPerson) {
+        if (pos) {
+          root.position.set(pos.x, Math.max(0, pos.y - 1.68), pos.z);
+          // hero.glb faces +Z; camera yaw 0 looks along -Z, so add PI
+          root.rotation.y = (pos.yaw || 0) + Math.PI;
+        }
+        root.visible = !hideInFirstPerson;
+        var targetAnim = animState || 'idle';
+        if (state.isLoaded && state.mixer) {
+          playAction(targetAnim);
+          state.mixer.update(dt);
+        } else {
+          fallback.updatePose(dt, targetAnim);
+        }
+      }
+    };
+  }
+
+  global.CAMPUS_CHARACTERS = { createHero: createHero, HERO_MODEL_URL: HERO_MODEL_URL };
+})(window);
