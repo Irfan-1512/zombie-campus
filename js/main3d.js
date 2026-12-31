@@ -253,6 +253,9 @@
       onToast: function (msg) { if (hud && hud.showToast) hud.showToast(msg); }
     }) : null;
     context.interact = interact;
+    var survival = window.CAMPUS_SURVIVAL.create({
+      scene: scene, layout: layout, controller: controller, interact: interact, director: director
+    });
 
     window.addEventListener('resize', function () {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -289,6 +292,7 @@
       if (interact) {
         interact.update(dt, controller.getHeroPosition(), (director && director.isActive()) || controller.getMode() === 'fly');
       }
+      survival.update(dt);
       hud.update(lastFps);
       renderer.render(scene, camera);
     }

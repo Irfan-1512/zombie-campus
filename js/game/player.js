@@ -37,6 +37,10 @@
     var thirdDist = 4.6;
     var isDragging = false, lastX = 0, lastY = 0;
 
+    function hop() {
+      return player.jumpTimer > 0 ? Math.sin(Math.PI * (1 - player.jumpTimer / 0.58)) * 0.9 : 0;
+    }
+
     function applyCamera() {
       if (mode === 'walk') {
         camera.position.set(player.x, player.y, player.z);
@@ -45,10 +49,14 @@
       } else if (mode === '3rd') {
         var sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
         var cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
-        var lookY = Math.max(0.8, player.y - 0.18);
-        var camX = player.x + sin * thirdDist * cp;
+        var lookY = Math.max(0.8, player.y - 0.18) + hop();
+        var reach = 0.8;
+        while (collisionsEnabled && reach < thirdDist && !layout.isColliding(
+          player.x + sin * (reach + 0.3) * cp, player.z + cos * (reach + 0.3) * cp, 0.15, undefined, player.y - EYE_HEIGHT)) reach += 0.3;
+        reach = Math.min(reach, thirdDist);
+        var camX = player.x + sin * reach * cp;
         var camY = Math.max(0.7, lookY + 0.45 - sp * thirdDist * 0.75);
-        var camZ = player.z + cos * thirdDist * cp;
+        var camZ = player.z + cos * reach * cp;
         camera.position.set(camX, camY, camZ);
         camera.lookAt(player.x, lookY, player.z);
       } else {
@@ -102,15 +110,23 @@
       applyCamera();
     }
 
-    function onKeyDown(e) {
-      if (e.target && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName)) return;
-      if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].indexOf(e.code) !== -1) e.preventDefault();
-      keys[e.code] = true;
-      if (e.code === 'Space' && (mode === 'walk' || mode === '3rd') && player.jumpTimer <= 0) {
-        player.jumpTimer = 0.58;
-      }
-    }
-    function onKeyUp(e) { keys[e.code] = false; }
+function onKeyDown(e) {
+  if (e.target && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName)) return;
+
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(e.code) !== -1) {
+    e.preventDefault();
+  }
+
+  keys[e.code] = true;
+
+  if (e.code === 'Space' && (mode === 'walk' || mode === '3rd') && player.jumpTimer <= 0) {
+    player.jumpTimer = 0.58;
+  }
+}
+
+function onKeyUp(e) {
+  keys[e.code] = false;
+}
 
     function onPointerDown(e) {
       if (e.target !== domElement) return;
@@ -158,7 +174,7 @@
         var sprint = isSprint && !isCrouch ? 1.85 : (isCrouch ? 0.55 : 1.0);
         var fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - touchMove.z;
         var right = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touchMove.x;
-        var vert = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
+        var vert = mode === 'fly' ? (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0) : 0;
 
         if (player.jumpTimer > 0) player.jumpTimer = Math.max(0, player.jumpTimer - dt);
 
@@ -208,7 +224,7 @@
           : { x: orbit.targetX, y: orbit.targetY, z: orbit.targetZ, yaw: orbit.yaw };
       },
       getHeroPosition: function () {
-        return { x: player.x, y: player.y, z: player.z, yaw: player.yaw };
+        return { x: player.x, y: player.y + hop(), z: player.z, yaw: player.yaw };
       },
       getAnimState: function () { return player.animState; },
       getMode: function () { return mode; },

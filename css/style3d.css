@@ -261,3 +261,11 @@ body.in-cutscene #cutscene-drawer { opacity: 0; pointer-events: none; transition
 }
 #cutscene-drawer.open { display: block; }
 .cs-drawer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+
+/* survival mode: developer tools stay hidden until T */
+body.playing .top-controls, body.playing .hud-bottom-right, body.playing .mini-legend, body.playing #hud-fps { display: none !important; }
+#sv-goal { position: fixed; z-index: 30; left: 50%; bottom: 12px; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 10px 16px; border-radius: 10px; background: #000c; color: #fff; font: 600 15px system-ui; text-align: center; }
+#sv-actions { position: fixed; z-index: 30; right: 12px; bottom: 64px; display: flex; flex-direction: column; gap: 8px; }
+#sv-actions button, #sv-end button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: #111d; color: #fff; font: 700 14px system-ui; cursor: pointer; }
+#sv-end { position: fixed; z-index: 50; inset: 0; display: none; place-content: center; gap: 12px; text-align: center; background: #000d; color: #fff; font-family: system-ui; }
+#sv-end.show { display: grid; }

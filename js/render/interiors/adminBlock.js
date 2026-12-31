@@ -122,6 +122,14 @@
 
     // ── FLOOR 0: Grand Lobby, Curved Reception, Twin Staircases, Accounts, Admissions ──
     var f0 = floorGroups[0];
+    // the upper flights, so the Exam Vault and roof can be reached
+    [floorGroups[1], floorGroups[2]].forEach(function (fg) {
+      [-1, 1].forEach(function (side) {
+        for (var s = 0; s < 14; s++) {
+          box(fg, 2.8, 0.22, 0.72, side * 7.2, (FLOOR_H / 14) * (s + 1) - 0.11, 6.2 - s * 0.68, mCream, false);
+        }
+      });
+    });
     // Twin symmetrical staircases rising left/right up to Floor 1
     [-1, 1].forEach(function (side) {
       for (var s = 0; s < 14; s++) {

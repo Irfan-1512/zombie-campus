@@ -194,9 +194,11 @@
       var lx = x;
       var lz = z + 120;
       // Twin staircases on F0 -> F1: side = -1 / +1 around x = +-7.2, width = 2.8, z from 6.2 down to -2.64
-      if ((Math.abs(lx + 7.2) <= 1.7 || Math.abs(lx - 7.2) <= 1.7) && lz <= 6.8 && lz >= -3.4 && feetY <= 5.0) {
+      if ((Math.abs(lx + 7.2) <= 1.7 || Math.abs(lx - 7.2) <= 1.7) && lz <= 6.8 && lz >= -3.4) {
         var tAdmin = Math.max(0, Math.min(1, (6.2 - lz) / (13 * 0.68)));
-        return tAdmin * FLOOR_H;
+        // the same stair well has a flight on every floor: take the one nearest the feet
+        var flight = Math.max(0, Math.min(2, Math.round(feetY / FLOOR_H - tAdmin)));
+        return (flight + tAdmin) * FLOOR_H;
       }
       var maxAdminY = 12.8;
       if (feetY > 11.2) return maxAdminY;
