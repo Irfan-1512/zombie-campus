@@ -21,15 +21,36 @@
 
   function create(o) {
     var scene = o.scene, layout = o.layout, controller = o.controller;
-    var health = 100, infected = false, ammo = 0, cooldown = 0, step = 0, hold = 0, over = false, wait = 0;
+    var health = 100, infected = false, ammo = 0, cooldown = 0, step = 0, hold = 0, over = false, wait = 0, time = 0;
     var zombies = [], counted = {};
     document.body.classList.add('playing');
     var goal = el('div', 'sv-goal', ''); goal.setAttribute('aria-live', 'polite');
     var bar = el('div', 'sv-actions',
       '<button data-a="attack">Attack (J)</button><button data-a="use">Use (F)</button>' +
       '<button data-a="heal">Heal (H)</button><button data-a="dev">Dev tools (T)</button>');
-    var end = el('div', 'sv-end', '<h2></h2><button>Play again</button>');
-    end.querySelector('button').onclick = function () { location.reload(); };
+    var end = el('div', 'sv-end', '<h2></h2><div id="sv-score" hidden><label for="sv-name">Your name</label> <input id="sv-name" maxlength="16"> ' +
+      '<button id="sv-save">Save score</button></div><p id="sv-board" aria-live="polite"></p><button id="sv-again">Play again</button>');
+    end.querySelector('#sv-again').onclick = function () { location.reload(); };
+
+    var board = end.querySelector('#sv-board'), save = end.querySelector('#sv-save');
+    function leaderboard(options) {
+      board.textContent = 'Loading leaderboard…';
+      return fetch('/api/scores', options).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      }).then(function (list) {
+        board.style.whiteSpace = 'pre-line';
+        board.textContent = list.map(function (s, i) { return (i + 1) + '. ' + s.name + ' — ' + s.time + ' s'; }).join('\n') || 'No scores yet.';
+        return true;
+      }).catch(function () { board.textContent = 'Leaderboard unavailable. Try again.'; return false; });
+    }
+    save.onclick = function () {
+      var name = end.querySelector('#sv-name').value.trim();
+      if (!name) { board.textContent = 'Enter a name first.'; return; }
+      save.disabled = true;
+      leaderboard({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, time: Math.round(time) }) })
+        .then(function (ok) { if (ok) end.querySelector('#sv-score').hidden = true; else save.disabled = false; });
+    };
 
     var geo = new THREE.BoxGeometry(1, 1, 1);
     var skin = new THREE.MeshLambertMaterial({ color: 0x8fae7a });
@@ -70,6 +91,8 @@
       over = true;
       end.querySelector('h2').textContent = title;
       end.classList.add('show');
+      end.querySelector('#sv-score').hidden = health <= 0;
+      leaderboard();
     }
     function attack() {
       if (cooldown > 0 || over) return;
@@ -101,6 +124,7 @@
     }
     bar.onclick = function (e) { if (e.target.dataset.a) { act(e.target.dataset.a); e.target.blur(); } };
     addEventListener('keydown', function (e) {
+      if (e.target.tagName === 'INPUT') return;
       var a = { KeyJ: 'attack', KeyH: 'heal', KeyT: 'dev' }[e.code];
       if (a && !e.repeat) act(a);
     });
@@ -109,6 +133,7 @@
       var cine = o.director && o.director.isActive();
       goal.style.display = bar.style.display = cine ? 'none' : '';
       if (over || cine) return;
+      time += dt;
       var p = pos(), s = STEPS[step];
       cooldown -= dt;
 
@@ -121,7 +146,7 @@
       if (zombies.length < (s.hold ? 16 : step > 0 ? 12 : 4) && wait <= 0) {
         // on the roof the horde climbs out of the stairwells
         if (s.hold) {
-          var zb = makeZombie(); zb.g.position.set(Math.random() < 0.5 ? -7 : 7, p.y, -124); zombies.push(zb);
+          var zb = makeZombie(); zb.g.position.set(Math.random() < 0.5 ? -7 : 7, s.y, -124); zombies.push(zb);
           wait = 3.5;
         } else { spawn(p); wait = 0.4; }
       }

@@ -74,6 +74,10 @@
   }
 
   // 1. Vegetation (Shade, Ashoka/Cypress, Flowering Gulmohar, Palms, Hedges, Lily Pads)
+  function addSolid(x, z, w, d, h) {
+    global.CAMPUS_LAYOUT.COLLIDERS.push({ type: 'prop', minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, maxY: h });
+  }
+
   function buildVegetation(placements, mats) {
     var group = new THREE.Group();
     var trunkMat = (mats && mats.bark) || new THREE.MeshStandardMaterial({ color: 0x5c4030, roughness: 0.94 });
@@ -506,6 +510,15 @@
     buses.push({ x: -122, z: 164, rot: Math.PI / 2 });
     scene.add(buildVehicles({ cars: cars, buses: buses }));
 
+    // solid objects: trunks, benches, vehicles
+    shadeTrees.concat(ornamentalTrees).forEach(function (t) { addSolid(t.x, t.z, 0.8, 0.8, 8); });
+    benches.forEach(function (b) {
+      var turned = Math.abs(Math.sin(b.rot)) > 0.5;
+      addSolid(b.x, b.z, turned ? 0.7 : 2, turned ? 2 : 0.7, 0.8);
+    });
+    cars.forEach(function (c) { addSolid(c.x, c.z, 2, 4.2, 1.4); });
+    buses.forEach(function (b) { addSolid(b.x, b.z, 8.8, 2.6, 3); }); // parked sideways
+
     // Sports areas & details
     scene.add(buildSportsDetails(layout.SPORTS_AREAS, mats));
 
@@ -885,7 +898,9 @@
       [-68, -148], [68, -148], [-148, -138], [188, 12]
     ];
     var imCrate = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 1.15, 1.1), crateMat, crates.length);
+    tables.forEach(function (t) { addSolid(t[0], t[1], 2.6, 1.2, 0.87); });
     crates.forEach(function (c, i) {
+      addSolid(c[0], c[1], 1.3, 1.3, 1.15);
       d.position.set(c[0], 0.575, c[1]);
       d.rotation.set(0, (i * 0.7) % 3.14, 0);
       d.scale.set(1, 1, 1);

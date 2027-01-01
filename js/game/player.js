@@ -26,7 +26,9 @@
       z: layout.GAME_SPAWNS.playerStart.z,
       yaw: 0,
       pitch: -0.18,
-      jumpTimer: 0,
+      vy: 0,
+      floor: 0,          // last height the feet stood on
+      grounded: true,
       animState: 'idle'
     };
 
@@ -37,8 +39,33 @@
     var thirdDist = 4.6;
     var isDragging = false, lastX = 0, lastY = 0;
 
-    function hop() {
-      return player.jumpTimer > 0 ? Math.sin(Math.PI * (1 - player.jumpTimer / 0.58)) * 0.9 : 0;
+    var GRAVITY = 20, JUMP_SPEED = 6.5; // about a 1 m jump
+
+    function resetBody() { player.vy = 0; player.floor = player.y - EYE_HEIGHT; player.grounded = true; }
+
+    // Highest surface under the feet: floor/stairs, or the top of a solid object.
+    function groundAt(feet) {
+      var f = global.CAMPUS_FLOORS;
+      var g = f ? f.sampleFloorHeight(player.x, player.z, Math.min(feet, player.floor)) : 0;
+      layout.COLLIDERS.forEach(function (c) {
+        if (c.maxY <= feet + 0.1 && c.maxY > g && player.x + 0.45 > c.minX && player.x - 0.45 < c.maxX &&
+            player.z + 0.45 > c.minZ && player.z - 0.45 < c.maxZ) g = c.maxY;
+      });
+      return g;
+    }
+
+    function applyGravity(dt) {
+      var feet = player.y - EYE_HEIGHT, ground = groundAt(feet);
+      if (player.grounded && ground >= feet - 0.5) {
+        feet = ground; // stairs and small steps
+      } else {
+        player.vy -= GRAVITY * dt;
+        feet += player.vy * dt;
+        player.grounded = feet <= ground;
+        if (player.grounded) feet = ground;
+      }
+      if (player.grounded) { player.vy = 0; player.floor = feet; }
+      player.y = feet + EYE_HEIGHT;
     }
 
     function applyCamera() {
@@ -49,10 +76,10 @@
       } else if (mode === '3rd') {
         var sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
         var cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
-        var lookY = Math.max(0.8, player.y - 0.18) + hop();
+        var lookY = Math.max(0.8, player.y - 0.18);
         var reach = 0.8;
         while (collisionsEnabled && reach < thirdDist && !layout.isColliding(
-          player.x + sin * (reach + 0.3) * cp, player.z + cos * (reach + 0.3) * cp, 0.15, undefined, player.y - EYE_HEIGHT)) reach += 0.3;
+          player.x + sin * (reach + 0.3) * cp, player.z + cos * (reach + 0.3) * cp, 0.15, undefined, player.y - EYE_HEIGHT + 1.6)) reach += 0.3;
         reach = Math.min(reach, thirdDist);
         var camX = player.x + sin * reach * cp;
         var camY = Math.max(0.7, lookY + 0.45 - sp * thirdDist * 0.75);
@@ -74,6 +101,7 @@
       if (mode === 'walk' || mode === '3rd') {
         player.x = x; player.z = z; player.y = targetY;
         if (yaw !== undefined) player.yaw = yaw;
+        resetBody();
         player.pitch = -0.04;
       } else {
         orbit.targetX = x;
@@ -98,6 +126,7 @@
             player.z = layout.GAME_SPAWNS.playerStart.z;
           }
           player.y = EYE_HEIGHT;
+          resetBody();
         }
         player.pitch = mode === '3rd' ? -0.18 : -0.04;
       } else {
@@ -119,8 +148,9 @@ function onKeyDown(e) {
 
   keys[e.code] = true;
 
-  if (e.code === 'Space' && (mode === 'walk' || mode === '3rd') && player.jumpTimer <= 0) {
-    player.jumpTimer = 0.58;
+  if (e.code === 'Space' && (mode === 'walk' || mode === '3rd') && player.grounded && !e.repeat) {
+    player.vy = JUMP_SPEED;
+    player.grounded = false;
   }
 }
 
@@ -176,8 +206,6 @@ function onKeyUp(e) {
         var right = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touchMove.x;
         var vert = mode === 'fly' ? (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0) : 0;
 
-        if (player.jumpTimer > 0) player.jumpTimer = Math.max(0, player.jumpTimer - dt);
-
         var moving = fwd !== 0 || right !== 0;
         if (moving || vert !== 0) {
           var len = Math.hypot(fwd, right) || 1;
@@ -192,9 +220,6 @@ function onKeyUp(e) {
             var curFeetY = player.y - EYE_HEIGHT;
             if (!collisionsEnabled || !layout.isColliding(nx, player.z, 0.45, undefined, curFeetY)) player.x = nx;
             if (!collisionsEnabled || !layout.isColliding(player.x, nz, 0.45, undefined, curFeetY)) player.z = nz;
-            if (vert !== 0) {
-              player.y = Math.max(EYE_HEIGHT, Math.min(24, player.y + vert * 6.5 * dt));
-            }
           } else {
             var fSpeed = (55 + orbit.dist * 0.35) * sprint * dt;
             var fSin = Math.sin(orbit.yaw), fCos = Math.cos(orbit.yaw);
@@ -204,13 +229,9 @@ function onKeyUp(e) {
           }
         }
 
-        if ((mode === 'walk' || mode === '3rd') && vert === 0 && global.CAMPUS_FLOORS && global.CAMPUS_FLOORS.sampleFloorHeight) {
-          var targetGround = global.CAMPUS_FLOORS.sampleFloorHeight(player.x, player.z, player.y - EYE_HEIGHT);
-          var targetEyeY = targetGround + EYE_HEIGHT;
-          player.y += (targetEyeY - player.y) * Math.min(1, dt * 10);
-        }
+        if (mode !== 'fly') applyGravity(dt);
 
-        if (player.jumpTimer > 0) player.animState = 'jump';
+        if (!player.grounded) player.animState = 'jump';
         else if (isCrouch) player.animState = 'crouch';
         else if (moving && isSprint) player.animState = 'run';
         else if (moving) player.animState = 'walk';
@@ -224,7 +245,7 @@ function onKeyUp(e) {
           : { x: orbit.targetX, y: orbit.targetY, z: orbit.targetZ, yaw: orbit.yaw };
       },
       getHeroPosition: function () {
-        return { x: player.x, y: player.y + hop(), z: player.z, yaw: player.yaw };
+        return { x: player.x, y: player.y, z: player.z, yaw: player.yaw };
       },
       getAnimState: function () { return player.animState; },
       getMode: function () { return mode; },
